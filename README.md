@@ -157,4 +157,4 @@ Valeurs valides pour `tool` :
 | Louis SALAUN       | Analyste / Integration / QA |
 | Victor WANG        | Interface & Reporting       |
 
-Mastere Cybersecurite M1CSA — SUP DE VINCI — 2025-2026
+Mastere Cybersecurite CS1A — SUP DE VINCI — 2025-2026
