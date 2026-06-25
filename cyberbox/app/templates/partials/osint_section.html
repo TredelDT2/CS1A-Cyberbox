@@ -1,0 +1,52 @@
+<div class="page-title">{{ section_label }}</div>
+<div class="page-sub">{{ current_project.name if current_project else '' }} — Résultats auto-catégorisés</div>
+
+{% if not mappings %}
+<div class="empty">
+  <div class="empty-icon">{{ section_icon }}</div>
+  <div class="empty-title">Aucune donnée pour cette catégorie</div>
+  <p style="margin-bottom:16px">Lance un scan SpiderFoot ou OpenCTI pour alimenter cette section.</p>
+  <div style="display:flex;gap:8px;justify-content:center">
+    <button class="btn" onclick="
+      htmx.ajax('GET','/ui/section/spiderfoot?project_id={{ current_project.id if current_project else \"\" }}',{target:'#content'})
+    ">🕷 SpiderFoot</button>
+    <button class="btn" onclick="
+      htmx.ajax('GET','/ui/section/opencti?project_id={{ current_project.id if current_project else \"\" }}',{target:'#content'})
+    ">🧠 OpenCTI</button>
+    <button class="btn btn-primary" onclick="openScanModal()">▶ Nouveau scan</button>
+  </div>
+</div>
+{% else %}
+<div class="card" style="padding:0">
+  <table>
+    <thead>
+      <tr>
+        <th>Source</th>
+        <th>Catégorie</th>
+        <th>Donnée</th>
+        <th>Sévérité</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in mappings %}
+      <tr>
+        <td>
+          <span class="tag {% if m.source_type == 'spiderfoot' %}tag-orange{% elif m.source_type == 'opencti' %}tag-blue{% else %}tag-gray{% endif %}">
+            {{ m.source_type }}
+          </span>
+        </td>
+        <td style="font-size:10px;color:var(--text3)">{{ m.source_key }}</td>
+        <td style="font-size:11px;word-break:break-all;max-width:350px">
+          {{ m.label[m.label.find(':')+2:] if ':' in m.label else m.label }}
+        </td>
+        <td>
+          <span class="tag {% if m.severity in ['critical','CRITICAL'] %}tag-red{% elif m.severity in ['high','HIGH'] %}tag-orange{% elif m.severity in ['medium','MEDIUM'] %}tag-yellow{% else %}tag-gray{% endif %}">
+            {{ m.severity }}
+          </span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}

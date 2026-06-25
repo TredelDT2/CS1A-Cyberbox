@@ -1,0 +1,79 @@
+version: "3.9"
+
+services:
+
+  # ── Base de données ──────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: cyberbox_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     cyberbox
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB:       cyberbox
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cyberbox"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis (broker Celery) ─────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: cyberbox_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── API FastAPI ───────────────────────────────────────────────────────────────
+  api:
+    build: .
+    container_name: cyberbox_api
+    restart: unless-stopped
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - .:/code
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL:      postgresql+asyncpg://cyberbox:password@postgres:5432/cyberbox
+      DATABASE_URL_SYNC: postgresql+psycopg2://cyberbox:password@postgres:5432/cyberbox
+      REDIS_URL:         redis://redis:6379/0
+      SECRET_KEY:        change-me-in-production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ── Worker Celery ─────────────────────────────────────────────────────────────
+  worker:
+    build: .
+    container_name: cyberbox_worker
+    restart: unless-stopped
+    command: celery -A app.tasks.celery_app worker --loglevel=info --concurrency=4
+    volumes:
+      - .:/code
+    environment:
+      DATABASE_URL:      postgresql+asyncpg://cyberbox:password@postgres:5432/cyberbox
+      DATABASE_URL_SYNC: postgresql+psycopg2://cyberbox:password@postgres:5432/cyberbox
+      REDIS_URL:         redis://redis:6379/0
+    depends_on:
+      - redis
+      - postgres
+    # nmap a besoin des capabilities réseau
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+
+volumes:
+  pgdata:

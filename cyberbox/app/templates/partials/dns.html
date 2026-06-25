@@ -1,0 +1,205 @@
+<div class="page-title">DNS</div>
+<div class="page-sub">{{ current_project.name }} — {{ dns_records|length }} enregistrements</div>
+
+<!-- Toolbar scan DNSDumpster -->
+<div class="toolbar">
+  <select class="toolselect" id="dns-tool">
+    <option value="dnsdumpster">DNSDumpster</option>
+    <option value="nmap">nmap</option>
+  </select>
+  <input class="toolinput" id="dns-target" placeholder="domaine ou IP cible"
+    value="{{ current_project.domain or '' }}">
+  <button class="btn btn-primary" onclick="launchScanFromDns()">▶ Scanner</button>
+  <span class="htmx-indicator" id="dns-scan-indicator">
+    <span class="spinner"></span> Scan en cours…
+  </span>
+</div>
+
+<!-- Résultat scan en attente -->
+<div id="scan-result-dns"></div>
+
+<!-- Tabs -->
+<div class="tabs" style="margin-top:12px">
+  <div class="tab active" onclick="dnsTab(this,'tab-a')">A Records ({{ a_records|length }})</div>
+  <div class="tab" onclick="dnsTab(this,'tab-mx')">MX ({{ mx_records|length }})</div>
+  <div class="tab" onclick="dnsTab(this,'tab-ns')">NS ({{ ns_records|length }})</div>
+  <div class="tab" onclick="dnsTab(this,'tab-txt')">TXT ({{ txt_records|length }})</div>
+  <div class="tab" onclick="dnsTab(this,'tab-ports')">Ports ({{ ports|length }})</div>
+</div>
+
+<!-- A Records -->
+<div id="tab-a" class="card" style="padding:0">
+  <table>
+    <thead>
+      <tr><th>Hostname</th><th>IP</th><th>ASN</th><th>Services</th><th>Catégorie</th></tr>
+    </thead>
+    <tbody>
+      {% for r in a_records %}
+      <tr>
+        <td class="mono" style="color:var(--accent)">{{ r.hostname or '—' }}</td>
+        <td class="mono" style="color:var(--text2)">{{ r.ip or '—' }}</td>
+        <td style="font-size:10px;color:var(--text3)">{{ r.asn or '' }} {{ r.asn_name or '' }}</td>
+        <td>
+          {% if r.banner %}
+          <span style="font-size:9px;color:var(--text3)">{{ r.banner[:60] }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if r.auto_category %}
+          <span class="tag {% if 'FTP' in r.auto_category %}tag-red{% elif 'VoIP' in r.auto_category %}tag-blue{% elif 'WAN' in r.auto_category %}tag-green{% else %}tag-gray{% endif %}">
+            {{ r.auto_category }}
+          </span>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">Aucun enregistrement A</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- MX -->
+<div id="tab-mx" style="display:none">
+  <div class="card" style="padding:0">
+    <table>
+      <thead><tr><th>Serveur</th><th>IP</th><th>Catégorie</th></tr></thead>
+      <tbody>
+        {% for r in mx_records %}
+        <tr>
+          <td class="mono">{{ r.hostname or r.value }}</td>
+          <td class="mono" style="color:var(--text2)">{{ r.ip or '—' }}</td>
+          <td><span class="tag tag-blue">{{ r.auto_category }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="empty">Aucun enregistrement MX</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- NS -->
+<div id="tab-ns" style="display:none">
+  <div class="card" style="padding:0">
+    <table>
+      <thead><tr><th>Nameserver</th><th>IP</th></tr></thead>
+      <tbody>
+        {% for r in ns_records %}
+        <tr>
+          <td class="mono" style="color:var(--accent2)">{{ r.hostname or r.value }}</td>
+          <td class="mono" style="color:var(--text2)">{{ r.ip or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="2" class="empty">Aucun enregistrement NS</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- TXT -->
+<div id="tab-txt" style="display:none">
+  <div class="card" style="padding:0">
+    <table>
+      <thead><tr><th>Valeur</th><th>Service identifié</th></tr></thead>
+      <tbody>
+        {% for r in txt_records %}
+        <tr>
+          <td class="mono" style="font-size:10px;color:var(--text3);word-break:break-all">{{ r.value or '' }}</td>
+          <td><span class="tag tag-gray">{{ r.auto_category }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="2" class="empty">Aucun enregistrement TXT</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Ports -->
+<div id="tab-ports" style="display:none">
+  {% if ports %}
+  <div class="port-grid">
+    {% for p in ports %}
+    <div class="port-card">
+      <div>
+        <div class="port-num">{{ p.port }}</div>
+        <div class="port-svc">{{ p.protocol|upper }}</div>
+      </div>
+      <div>
+        <div class="port-svc">{{ p.service_name }}</div>
+        <div class="port-det">{{ p.product or '' }} {{ p.version or '' }}</div>
+        <div class="port-det" style="color:var(--accent2)">→ {{ p.category }}</div>
+      </div>
+      <div class="port-dot {% if p.port in [21,23,445,3389] %}style='background:var(--danger)'{% endif %}"></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty-icon">🔎</div>
+    <div class="empty-title">Aucun port scanné</div>
+    <p>Lance un scan nmap pour découvrir les ports ouverts</p>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+function dnsTab(el, tabId) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  ['tab-a','tab-mx','tab-ns','tab-txt','tab-ports'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+  el.classList.add('active');
+  document.getElementById(tabId).style.display = 'block';
+}
+
+function launchScanFromDns() {
+  const tool   = document.getElementById('dns-tool').value;
+  const target = document.getElementById('dns-target').value.trim();
+  const pid    = document.getElementById('project-select').value;
+  if (!target || !pid) { alert('Cible requise'); return; }
+
+  const ind = document.getElementById('dns-scan-indicator');
+  ind.style.display = 'inline-flex';
+
+  fetch('/api/projects/' + pid + '/scans', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({tool, target})
+  })
+  .then(r => r.json())
+  .then(data => {
+    document.getElementById('scan-result-dns').innerHTML =
+      `<div class="alert-bar" style="border-left-color:var(--accent);color:var(--accent)">
+        ✓ Scan ${tool} lancé — ID: ${data.scan_id} — Statut: ${data.status}
+        <span id="scan-poll-status" style="margin-left:auto;color:var(--text3)"></span>
+      </div>`;
+    pollScan(data.scan_id, pid);
+  })
+  .catch(e => { alert('Erreur: ' + e); ind.style.display = 'none'; });
+}
+
+function pollScan(scanId, pid) {
+  const statusEl = document.getElementById('scan-poll-status');
+  const ind = document.getElementById('dns-scan-indicator');
+  const interval = setInterval(() => {
+    fetch('/api/scans/' + scanId).then(r => r.json()).then(s => {
+      if (statusEl) statusEl.textContent = s.status;
+      if (s.status === 'done' || s.status === 'failed') {
+        clearInterval(interval);
+        ind.style.display = 'none';
+        if (s.status === 'done') {
+          setTimeout(() => {
+            htmx.ajax('GET',
+              '/ui/section/dns?project_id=' + pid,
+              {target: '#content'}
+            );
+          }, 800);
+        }
+      }
+    });
+  }, 2000);
+}
+</script>

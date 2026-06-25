@@ -1,0 +1,328 @@
+<div class="page-title">⚙ Paramètres & API</div>
+<div class="page-sub">Configuration des services — écrit directement dans <span class="mono">.env</span></div>
+
+<!-- Debug chemin .env -->
+<div id="env-path-info" class="alert-bar" style="margin-bottom:14px;font-size:10px">
+  <span id="env-path-text">Chargement du chemin .env…</span>
+  <button class="btn btn-sm" style="margin-left:auto" onclick="checkEnvPath()">🔍 Vérifier</button>
+</div>
+
+<!-- ── SpiderFoot ── -->
+<div class="card" style="margin-bottom:12px">
+  <div class="card-title"><span class="dot"></span> 🕷 SpiderFoot
+    <span id="status-badge-spiderfoot" class="tag tag-gray" style="margin-left:8px;font-size:9px">?</span>
+  </div>
+  <div class="form-row" style="margin-bottom:10px">
+    <label class="form-label">URL SpiderFoot</label>
+    <input id="field-SPIDERFOOT_URL" type="text" class="form-input"
+      value="{{ settings_by_cat.get('spiderfoot',[{}])[0].get('value','http://127.0.0.1:5001') if settings_by_cat.get('spiderfoot') else 'http://127.0.0.1:5001' }}">
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="btn btn-primary" onclick="saveKeys(['SPIDERFOOT_URL','SPIDERFOOT_API_KEY'],'spiderfoot')">💾 Sauvegarder</button>
+    <button class="btn" onclick="testService('spiderfoot')">⚡ Tester</button>
+    <span id="msg-spiderfoot" style="font-size:10px;color:var(--text3)"></span>
+  </div>
+</div>
+
+<!-- ── OpenCTI ── -->
+<div class="card" style="margin-bottom:12px">
+  <div class="card-title"><span class="dot"></span> 🧠 OpenCTI
+    <span id="status-badge-opencti" class="tag tag-gray" style="margin-left:8px;font-size:9px">?</span>
+  </div>
+  <div class="form-row" style="margin-bottom:10px">
+    <label class="form-label">URL OpenCTI</label>
+    <input id="field-OPENCTI_URL" type="text" class="form-input"
+      value="{{ settings_by_cat.get('opencti',[{},{},{}])[0].get('value','') if settings_by_cat.get('opencti') else '' }}">
+  </div>
+  <div class="form-row" style="margin-bottom:10px">
+    <label class="form-label">Token OpenCTI</label>
+    <div style="display:flex;gap:8px">
+      <input id="field-OPENCTI_TOKEN" type="password" class="form-input" style="flex:1"
+        placeholder="{% for i in settings_by_cat.get('opencti',[]) %}{% if i.key == 'OPENCTI_TOKEN' %}{{ '••••••' if i.has_value else 'Non configuré' }}{% endif %}{% endfor %}">
+      <button class="btn btn-sm" onclick="togglePass('field-OPENCTI_TOKEN')">👁</button>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="btn btn-primary" onclick="saveKeys(['OPENCTI_URL','OPENCTI_TOKEN'],'opencti')">💾 Sauvegarder</button>
+    <button class="btn" onclick="testService('opencti')">⚡ Tester</button>
+    <span id="msg-opencti" style="font-size:10px;color:var(--text3)"></span>
+  </div>
+</div>
+
+<!-- ── Shodan ── -->
+<div class="card" style="margin-bottom:12px">
+  <div class="card-title"><span class="dot"></span> 👁 Shodan
+    <span id="status-badge-shodan" class="tag tag-gray" style="margin-left:8px;font-size:9px">?</span>
+  </div>
+  <div class="form-row" style="margin-bottom:10px">
+    <label class="form-label">API Key Shodan</label>
+    <div style="display:flex;gap:8px">
+      <input id="field-SHODAN_KEY" type="password" class="form-input" style="flex:1"
+        placeholder="{% for i in settings_by_cat.get('shodan',[]) %}{{ '••••••' if i.has_value else 'Non configuré' }}{% else %}Non configuré{% endfor %}">
+      <button class="btn btn-sm" onclick="togglePass('field-SHODAN_KEY')">👁</button>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="btn btn-primary" onclick="saveKeys(['SHODAN_KEY'],'shodan')">💾 Sauvegarder</button>
+    <button class="btn" onclick="testService('shodan')">⚡ Tester</button>
+    <span id="msg-shodan" style="font-size:10px;color:var(--text3)"></span>
+  </div>
+</div>
+
+<!-- ── theHarvester & Amass ── -->
+<div class="card" style="margin-bottom:12px">
+  <div class="card-title"><span class="dot"></span> 🌾 theHarvester &amp; 🗺 Amass</div>
+  <div class="grid2" style="gap:12px;margin-bottom:10px">
+    <div>
+      <label class="form-label">Sources theHarvester</label>
+      <input id="field-THEHARVESTER_SOURCES" type="text" class="form-input"
+        value="{{ settings_by_cat.get('theharvester',[{'value':'google,bing,hackertarget,otx,threatminer'}])[0].get('value','google,bing,hackertarget,otx,threatminer') }}">
+    </div>
+    <div>
+      <label class="form-label">Timeout Amass (minutes)</label>
+      <input id="field-AMASS_TIMEOUT" type="text" class="form-input"
+        value="{{ settings_by_cat.get('amass',[{'value':'10'}])[0].get('value','10') }}">
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="btn btn-primary" onclick="saveKeys(['THEHARVESTER_SOURCES','THEHARVESTER_LIMIT','AMASS_TIMEOUT'],'harvest')">💾 Sauvegarder</button>
+    <button class="btn" onclick="testService('theharvester')">⚡ Test theHarvester</button>
+    <button class="btn" onclick="testService('amass')">⚡ Test Amass</button>
+    <span id="msg-harvest" style="font-size:10px;color:var(--text3)"></span>
+  </div>
+</div>
+
+<!-- ── Autres API ── -->
+<div class="card" style="margin-bottom:12px">
+  <div class="card-title"><span class="dot"></span> 🔑 Autres API</div>
+  <div class="grid2">
+    <div>
+      <label class="form-label">VirusTotal API Key</label>
+      <div style="display:flex;gap:8px">
+        <input id="field-VIRUSTOTAL_KEY" type="password" class="form-input" style="flex:1"
+          placeholder="Non configuré">
+        <button class="btn btn-sm" onclick="togglePass('field-VIRUSTOTAL_KEY')">👁</button>
+      </div>
+    </div>
+    <div>
+      <label class="form-label">AbuseIPDB API Key</label>
+      <div style="display:flex;gap:8px">
+        <input id="field-ABUSEIPDB_KEY" type="password" class="form-input" style="flex:1"
+          placeholder="Non configuré">
+        <button class="btn btn-sm" onclick="togglePass('field-ABUSEIPDB_KEY')">👁</button>
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:12px">
+    <button class="btn btn-primary" onclick="saveKeys(['VIRUSTOTAL_KEY','ABUSEIPDB_KEY'],'autres')">💾 Sauvegarder</button>
+    <span id="msg-autres" style="font-size:10px;color:var(--text3)"></span>
+  </div>
+</div>
+
+<!-- ── Terminal ── -->
+<div class="card" style="border-color:var(--border2)">
+  <div class="card-title"><span class="dot"></span> 📋 Éditer .env directement</div>
+  <div class="terminal" style="max-height:100px">
+    <div><span class="t-prompt">$</span> nano ~/Desktop/cyberbox_final/.env</div>
+    <div><span class="t-dim"># Ctrl+O → Entrée → Ctrl+X pour sauvegarder</span></div>
+    <div><span class="t-dim"># Puis redémarrer : bash start_api.sh</span></div>
+  </div>
+</div>
+
+
+<!-- ── Enrichissement sévérité ───────────────────────────────────── -->
+<div class="card" style="margin-top:20px">
+  <div class="card-title">Analyse des sévérités</div>
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0">
+    <div>
+      <div style="font-size:13px;font-weight:600;color:var(--text)">Ré-analyser les sévérités</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:2px">
+        Applique les règles d'escalade automatique (backup, vpn, admin, extranet, sso…) sur tous les résultats du projet.
+      </div>
+    </div>
+    <button id="btn-enrich" class="btn btn-primary"
+            onclick="runEnrich()"
+            style="white-space:nowrap;margin-left:16px">
+      Ré-analyser
+    </button>
+  </div>
+  <div id="enrich-msg" style="font-size:11px;margin-top:4px"></div>
+</div>
+
+<!-- ── Zone de danger ────────────────────────────────────────────── -->
+<div class="card" style="margin-top:20px;border:1px solid var(--danger);border-radius:8px">
+  <div class="card-title" style="color:var(--danger)">
+    ⚠ Zone de danger
+  </div>
+  <div style="margin-top:8px">
+    {% if current_project %}
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0">
+      <div>
+        <div style="font-size:13px;font-weight:600;color:var(--text)">Supprimer le projet "{{ current_project.name }}"</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px">
+          Supprime définitivement tous les scans, résultats, alertes et données DNS/ports.
+        </div>
+      </div>
+      <button id="btn-delete-project" class="btn"
+        onclick="confirmDeleteProject()"
+        style="background:var(--danger);color:#fff;border:none;padding:6px 16px;white-space:nowrap;margin-left:16px">
+        Supprimer le projet
+      </button>
+    </div>
+    {% else %}
+    <div style="font-size:12px;color:var(--text3);padding:8px 0">
+      Sélectionne un projet pour accéder aux options de suppression.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+function togglePass(id) {
+  const f = document.getElementById(id);
+  if (f) f.type = f.type === 'password' ? 'text' : 'password';
+}
+
+function saveKeys(keys, groupId) {
+  const msgEl = document.getElementById('msg-' + groupId);
+  if (msgEl) { msgEl.textContent = '…'; msgEl.style.color = 'var(--text3)'; }
+
+  const promises = keys.map(key => {
+    const field = document.getElementById('field-' + key);
+    if (!field) return Promise.resolve({ok:true});
+    const value = field.value.trim();
+    // Ne pas écraser un champ password vide (placeholder ••••••)
+    if (!value && field.type === 'password') return Promise.resolve({ok:true});
+    return fetch('/api/settings/' + key, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({value})
+    }).then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  });
+
+  Promise.all(promises)
+    .then(results => {
+      if (msgEl) {
+        msgEl.textContent = '✓ Sauvegardé dans .env';
+        msgEl.style.color = 'var(--ok)';
+        setTimeout(() => { if (msgEl) msgEl.textContent = ''; }, 4000);
+      }
+      // Rafraîchir la page settings pour afficher les nouvelles valeurs
+      setTimeout(() => {
+        const pid = document.getElementById('project-select')?.value || '';
+        htmx.ajax('GET', '/ui/section/settings?project_id=' + pid, {target: '#content'});
+      }, 1500);
+    })
+    .catch(e => {
+      if (msgEl) { msgEl.textContent = '✗ Erreur : ' + e; msgEl.style.color = 'var(--danger)'; }
+    });
+}
+
+function testService(service) {
+  const msgEl = document.getElementById('msg-' + service) ||
+                document.getElementById('msg-harvest');
+  const badge = document.getElementById('status-badge-' + service);
+  if (msgEl) { msgEl.textContent = '⚡ Test…'; msgEl.style.color = 'var(--text3)'; }
+  fetch('/api/tools/' + service + '/status')
+    .then(r => r.json())
+    .then(d => {
+      const ok = d.available;
+      if (msgEl) {
+        msgEl.textContent = ok ? '✓ ' + (d.url || d.binary || 'Connecté') : '✗ ' + (d.help || 'Non disponible');
+        msgEl.style.color = ok ? 'var(--ok)' : 'var(--danger)';
+      }
+      if (badge) {
+        badge.className = ok ? 'tag tag-green' : 'tag tag-red';
+        badge.textContent = ok ? '✓ OK' : '✗ KO';
+      }
+    })
+    .catch(e => { if (msgEl) { msgEl.textContent = '✗ ' + e; msgEl.style.color = 'var(--danger)'; }});
+}
+
+function checkEnvPath() {
+  fetch('/api/settings/debug')
+    .then(r => r.json())
+    .then(d => {
+      const el = document.getElementById('env-path-text');
+      if (d.env_exists) {
+        el.innerHTML = '✓ .env trouvé : <span class="mono">' + d.env_path + '</span> — Clés: ' + d.keys_found.join(', ');
+        document.getElementById('env-path-info').style.borderLeftColor = 'var(--ok)';
+        document.getElementById('env-path-info').style.color = 'var(--ok)';
+      } else {
+        el.innerHTML = '✗ .env introuvable au chemin : <span class="mono">' + d.env_path + '</span>';
+        document.getElementById('env-path-info').style.borderLeftColor = 'var(--danger)';
+        document.getElementById('env-path-info').style.color = 'var(--danger)';
+      }
+    })
+    .catch(e => {
+      document.getElementById('env-path-text').textContent = '✗ Debug erreur : ' + e;
+    });
+}
+
+// Vérifier au chargement
+document.addEventListener('DOMContentLoaded', () => {
+  checkEnvPath();
+  setTimeout(() => {
+    ['spiderfoot','opencti','shodan','theharvester','amass'].forEach(s => testService(s));
+  }, 800);
+});
+
+function runEnrich() {
+  const pid = document.getElementById('project-select')?.value;
+  if (!pid) { alert('Aucun projet sélectionné.'); return; }
+  const btn = document.getElementById('btn-enrich');
+  const msg = document.getElementById('enrich-msg');
+  btn.disabled = true;
+  msg.textContent = '⚡ Analyse en cours…';
+  msg.style.color = 'var(--text3)';
+  fetch('/api/projects/' + pid + '/enrich', { method: 'POST' })
+    .then(r => r.json())
+    .then(d => {
+      msg.textContent = '✓ ' + d.updated + ' sévérité(s) mise(s) à jour sur ' + d.total + ' résultats.';
+      msg.style.color = 'var(--ok)';
+      btn.disabled = false;
+    })
+    .catch(e => {
+      msg.textContent = '✗ Erreur : ' + e;
+      msg.style.color = 'var(--danger)';
+      btn.disabled = false;
+    });
+}
+
+function confirmDeleteProject() {
+  const pid  = document.getElementById('project-select')?.value;
+  const name = document.getElementById('project-select')?.selectedOptions[0]?.text?.replace('🔷 ','').trim();
+  if (!pid)  { alert('Aucun projet sélectionné.'); return; }
+  if (!name) { return; }
+
+  const ok = confirm(
+    '⚠ Supprimer le projet "' + name + '" ?\n\n' +
+    'Toutes les données seront supprimées définitivement :\n' +
+    '  — Scans et résultats\n' +
+    '  — Alertes\n' +
+    '  — Enregistrements DNS et ports\n\n' +
+    'Cette action est irréversible.'
+  );
+  if (!ok) return;
+
+  const btn = document.getElementById('btn-delete-project');
+  if (btn) btn.disabled = true;
+
+  fetch('/api/projects/' + pid, { method: 'DELETE' })
+    .then(r => {
+      if (!r.ok) return r.text().then(t => { throw new Error(t); });
+      return r.json();
+    })
+    .then(d => {
+      // Rediriger vers l'accueil (plus de projet actif)
+      window.location.href = '/';
+    })
+    .catch(e => {
+      alert('Erreur lors de la suppression : ' + e);
+      if (btn) btn.disabled = false;
+    });
+}
+</script>

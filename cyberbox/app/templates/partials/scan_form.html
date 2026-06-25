@@ -1,0 +1,196 @@
+<form onsubmit="submitScan(event)">
+
+  <!-- Outil -->
+  <div class="form-row">
+    <label class="form-label">Outil</label>
+    <select name="tool" class="form-input" id="modal-scan-tool" onchange="updateScanForm()">
+      <optgroup label="Réseau">
+        <option value="nmap">nmap — scan de ports &amp; services</option>
+      </optgroup>
+      <optgroup label="DNS &amp; WHOIS">
+        <option value="dnsdumpster">DNSDumpster — énumération DNS</option>
+        <option value="whois">WHOIS — registraire &amp; propriétaire</option>
+        <option value="amass">Amass — sous-domaines passif</option>
+      </optgroup>
+      <optgroup label="OSINT">
+        <option value="theharvester">theHarvester — emails, IPs, sous-domaines</option>
+        <option value="spiderfoot">SpiderFoot — OSINT automatisé complet</option>
+      </optgroup>
+      <optgroup label="Threat Intelligence">
+        <option value="opencti">OpenCTI — threat intelligence</option>
+        <option value="shodan">Shodan — exposition internet</option>
+      </optgroup>
+    </select>
+  </div>
+
+  <!-- Cible -->
+  <div class="form-row">
+    <label class="form-label">Cible</label>
+    <input name="target" class="form-input" id="modal-scan-target"
+      placeholder="ex: nako.fr ou 178.32.167.227" required>
+  </div>
+
+  <!-- Options nmap -->
+  <div id="nmap-options" style="display:none">
+    <div class="form-row">
+      <label class="form-label">Options</label>
+      <select name="flags" class="form-input">
+        <option value="-sV --open">-sV --open (détection version)</option>
+        <option value="-sV -sC --open">-sV -sC (scripts par défaut)</option>
+        <option value="-sV --open -A">-A (agressif, lent)</option>
+        <option value="-sU --open">-sU (UDP)</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label class="form-label">Ports</label>
+      <select name="ports" class="form-input">
+        <option value="1-1000">1-1000 (rapide)</option>
+        <option value="21,22,25,53,80,443,445,3306,3389,5432,6379,8080,8443">Ports courants</option>
+        <option value="1-65535">1-65535 (complet)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Options SpiderFoot -->
+  <div id="sf-options" style="display:none">
+    <div class="form-row">
+      <label class="form-label">Modules</label>
+      <select name="flags" class="form-input">
+        <option value="">Modules OSINT complets (recommandé)</option>
+        <option value="sfp_dns,sfp_dnsresolve,sfp_whois">DNS + WHOIS uniquement</option>
+        <option value="sfp_email,sfp_pgp,sfp_social">Emails &amp; identités</option>
+        <option value="sfp_crt,sfp_sslcert,sfp_spider,sfp_crossref">Web &amp; SSL</option>
+      </select>
+    </div>
+    <div class="form-row" style="padding:4px 0">
+      <span style="font-size:10px;color:var(--text3)">
+        Le scan SpiderFoot peut durer 5 à 30 min. Les résultats apparaissent toutes les 30s.
+      </span>
+    </div>
+  </div>
+
+  <!-- Options Amass -->
+  <div id="amass-options" style="display:none">
+    <div class="form-row">
+      <label class="form-label">Durée max</label>
+      <select name="flags" class="form-input">
+        <option value="5">5 min (rapide)</option>
+        <option value="10">10 min (standard)</option>
+        <option value="30">30 min (approfondi)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Info outils simples -->
+  <div id="simple-info" style="display:none">
+    <div class="form-row" style="padding:4px 0">
+      <span style="font-size:10px;color:var(--text3)" id="simple-info-text"></span>
+    </div>
+  </div>
+
+  <div id="scan-modal-result" style="margin-top:8px"></div>
+
+  <div class="form-actions">
+    <button type="button" class="btn" onclick="closeModal('scan')">Annuler</button>
+    <button type="submit" class="btn btn-primary" id="scan-submit-btn">▶ Lancer</button>
+  </div>
+</form>
+
+<script>
+const TOOL_INFO = {
+  dnsdumpster:    "Énumération DNS passive : sous-domaines, A, MX, NS, TXT. Durée : ~30s.",
+  whois:          "Infos registraire, dates de création/expiration, nameservers. Durée : ~5s.",
+  theharvester:   "Emails, sous-domaines, IPs depuis 11 sources OSINT. Durée : 1-3 min.",
+  opencti:        "Threat intelligence : observables, IoC, rapports, relations STIX. Durée : ~30s.",
+  shodan:         "Ports ouverts, services, CVE, organisation depuis Shodan. Durée : ~10s.",
+};
+
+function updateScanForm() {
+  const tool = document.getElementById('modal-scan-tool').value;
+
+  // Masquer toutes les sections optionnelles
+  ['nmap-options','sf-options','amass-options','simple-info'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+
+  if (tool === 'nmap') {
+    document.getElementById('nmap-options').style.display = 'block';
+  } else if (tool === 'spiderfoot') {
+    document.getElementById('sf-options').style.display = 'block';
+  } else if (tool === 'amass') {
+    document.getElementById('amass-options').style.display = 'block';
+  } else if (TOOL_INFO[tool]) {
+    document.getElementById('simple-info-text').textContent = TOOL_INFO[tool];
+    document.getElementById('simple-info').style.display = 'block';
+  }
+}
+
+// Initialiser au chargement
+updateScanForm();
+
+// Pré-remplir la cible avec le domaine du projet
+(function() {
+  const pid = document.getElementById('project-select')?.value;
+  if (!pid) return;
+  fetch('/api/projects/' + pid)
+    .then(r => r.json())
+    .then(p => {
+      const t = document.getElementById('modal-scan-target');
+      if (t && !t.value && p.domain) t.value = p.domain;
+    });
+})();
+
+function submitScan(e) {
+  e.preventDefault();
+  const form   = e.target;
+  const tool   = form.tool.value;
+  const target = form.target.value.trim();
+  const pid    = document.getElementById('project-select').value;
+
+  if (!pid)    { alert('Sélectionne un projet'); return; }
+  if (!target) { alert('Cible requise'); return; }
+
+  const payload = {
+    tool,
+    target,
+    flags: form.flags?.value || '-sV --open',
+    ports: form.ports?.value || '1-1000',
+  };
+
+  const resEl  = document.getElementById('scan-modal-result');
+  const btnEl  = document.getElementById('scan-submit-btn');
+  btnEl.disabled = true;
+  resEl.innerHTML = '<div style="color:var(--text3);display:flex;align-items:center;gap:8px"><span class="spinner"></span> Lancement en cours…</div>';
+
+  fetch('/api/projects/' + pid + '/scans', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  })
+  .then(r => {
+    if (!r.ok) return r.text().then(t => { throw new Error('HTTP ' + r.status + ': ' + t.slice(0,100)); });
+    return r.json();
+  })
+  .then(data => {
+    if (!data.scan_id) throw new Error('scan_id manquant: ' + JSON.stringify(data));
+    resEl.innerHTML = `<div style="color:var(--ok)">✓ Scan ${tool} lancé — ID: ${data.scan_id.slice(0,8)}…</div>`;
+
+    // Rediriger vers la section de l'outil après 1.5s
+    const TOOL_SECTION = {
+      nmap: 'nmap', dnsdumpster: 'dnsdump', whois: 'whois',
+      spiderfoot: 'spiderfoot', opencti: 'opencti', shodan: 'shodan',
+      theharvester: 'theharvester', amass: 'amass',
+    };
+    const section = TOOL_SECTION[tool] || 'nmap';
+
+    setTimeout(() => {
+      closeModal('scan');
+      htmx.ajax('GET', '/ui/section/' + section + '?project_id=' + pid, {target: '#content'});
+    }, 1500);
+  })
+  .catch(err => {
+    resEl.innerHTML = `<div style="color:var(--danger)">✗ ${err}</div>`;
+    btnEl.disabled = false;
+  });
+}
+</script>

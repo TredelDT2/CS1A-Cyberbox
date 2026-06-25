@@ -1,0 +1,47 @@
+<div class="page-title">👁 Shodan</div>
+<div class="page-sub">{{ current_project.name if current_project else '' }} — Ports, bannières, CVE sur IP publiques</div>
+
+<div class="alert-bar {% if not available %}danger{% endif %}" style="margin-bottom:14px">
+  {% if available %}
+  ✅ Shodan connecté — {{ status.get('credits', '?') }} crédits restants
+  {% else %}
+  ⚠ {{ status.get('help', 'Clé API manquante') }} —
+  <a href="#" onclick="htmx.ajax('GET','/ui/section/settings',{target:'#content'})" style="color:var(--warn)">Configurer →</a>
+  {% endif %}
+</div>
+
+<div class="toolbar">
+  <input class="toolinput" id="shodan-target" placeholder="IP ou domaine"
+    value="{{ current_project.domain or '' if current_project else '' }}">
+  <button class="btn btn-primary" onclick="launchTool('shodan','shodan-target')" {% if not available %}disabled{% endif %}>
+    👁 Scanner Shodan
+  </button>
+</div>
+<div id="shodan-result"></div>
+{% set tool_name = "Shodan" %}{% set empty_icon = "👁" %}
+{% include "partials/_tool_results.html" %}
+<script>
+function launchTool(tool, inputId) {
+  const target = document.getElementById(inputId).value.trim();
+  const pid    = document.getElementById('project-select').value;
+  if (!target || !pid) return;
+  const res = document.getElementById(tool + '-result');
+  res.innerHTML = '<div class="alert-bar" style="border-left-color:var(--accent);color:var(--accent)"><span class="spinner"></span> Scan ' + tool + ' en cours…</div>';
+  fetch('/api/projects/' + pid + '/scans', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({tool, target})
+  }).then(r=>{
+        if(!r.ok) return r.text().then(t=>{ throw new Error('HTTP '+r.status+': '+t.slice(0,200)); });
+        return r.json();
+      }).then(d=>{
+    const iv = setInterval(()=>{
+      fetch('/api/scans/'+d.scan_id).then(r=>r.json()).then(s=>{
+        if(s.status==='done'||s.status==='failed'){
+          clearInterval(iv);
+          htmx.ajax('GET','/ui/section/'+tool+'?project_id='+pid,{target:'#content'});
+        }
+      });
+    },3000);
+  }).catch(e=>{ res.innerHTML='<div class="alert-bar danger">✗ '+e+'</div>'; });
+}
+</script>

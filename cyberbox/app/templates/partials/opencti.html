@@ -1,0 +1,108 @@
+<div class="page-title">OpenCTI</div>
+<div class="page-sub">{{ current_project.name }} — Threat Intelligence</div>
+
+<!-- Statut OpenCTI -->
+<div class="alert-bar {% if not octi_available %}danger{% endif %}" style="margin-bottom:14px">
+  {% if octi_available %}
+  ✅ OpenCTI connecté sur <span class="mono">{{ octi_url }}</span>
+  {% else %}
+  ⚠ OpenCTI non configuré —
+  <span style="font-size:10px;margin-left:6px">Configure <span class="mono">OPENCTI_URL</span> et <span class="mono">OPENCTI_TOKEN</span> dans <span class="mono">.env</span></span>
+  {% endif %}
+</div>
+
+<!-- Toolbar -->
+<div class="toolbar">
+  <input class="toolinput" id="octi-target" placeholder="Cible : domaine, IP, hash, CVE, acteur..."
+    value="{{ current_project.domain or '' }}">
+  <button class="btn btn-primary" onclick="launchOCTI()" {% if not octi_available %}disabled{% endif %}>
+    🧠 Interroger OpenCTI
+  </button>
+</div>
+
+<div id="octi-result" style="margin-top:10px"></div>
+
+{% if mappings_by_cat %}
+<div style="margin-top:18px">
+  {% for cat, items in mappings_by_cat.items() %}
+  <div class="card" style="margin-bottom:10px">
+    <div class="card-title">
+      <span class="dot"></span> {{ cat }}
+      <span class="nav-badge" style="margin-left:6px">{{ items|length }}</span>
+    </div>
+    <table>
+      <thead><tr><th>Entité</th><th>Détail</th><th>Sévérité</th></tr></thead>
+      <tbody>
+        {% for m in items[:10] %}
+        <tr>
+          <td class="mono" style="font-size:10px;color:var(--accent2)">
+            {{ m.source_key.split(':')[0] if ':' in m.source_key else m.source_key }}
+          </td>
+          <td style="font-size:11px;word-break:break-all">{{ m.label[:120] }}</td>
+          <td>
+            <span class="tag {% if m.severity in ['critical','CRITICAL'] %}tag-red{% elif m.severity in ['high','HIGH'] %}tag-orange{% elif m.severity in ['medium','MEDIUM'] %}tag-yellow{% else %}tag-gray{% endif %}">
+              {{ m.severity }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+{% else %}
+<div class="empty" style="margin-top:20px">
+  <div class="empty-icon">🧠</div>
+  <div class="empty-title">Aucune donnée OpenCTI</div>
+  <p>Lance une requête pour obtenir les données de threat intelligence</p>
+</div>
+{% endif %}
+
+<!-- Config .env -->
+<div class="card" style="margin-top:16px;border-color:var(--border2)">
+  <div class="card-title"><span class="dot"></span> Configuration .env</div>
+  <div class="terminal" style="max-height:120px">
+    <div><span class="t-dim"># Dans .env — instance self-hosted</span></div>
+    <div>OPENCTI_URL=http://localhost:8080</div>
+    <div>OPENCTI_TOKEN=votre-token-api</div>
+    <div>&nbsp;</div>
+    <div><span class="t-dim"># Ou instance cloud OpenCTI</span></div>
+    <div>OPENCTI_URL=https://demo.opencti.io</div>
+    <div>OPENCTI_TOKEN=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx</div>
+  </div>
+</div>
+
+<script>
+function launchOCTI() {
+  const target = document.getElementById('octi-target').value.trim();
+  const pid    = document.getElementById('project-select').value;
+  if (!target) { alert('Cible requise'); return; }
+  if (!pid)    { alert('Sélectionne un projet'); return; }
+
+  const res = document.getElementById('octi-result');
+  res.innerHTML = '<div class="alert-bar" style="border-left-color:var(--accent2);color:var(--accent2)"><span class="spinner"></span> Interrogation OpenCTI…</div>';
+
+  fetch('/api/projects/' + pid + '/scans', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({tool: 'opencti', target})
+  })
+  .then(r => r.json())
+  .then(data => {
+    res.innerHTML = `<div class="alert-bar" style="border-left-color:var(--ok);color:var(--ok)">
+      ✓ Requête lancée — <span id="octi-status">pending</span>
+    </div>`;
+    const iv = setInterval(() => {
+      fetch('/api/scans/' + data.scan_id).then(r => r.json()).then(s => {
+        const el = document.getElementById('octi-status');
+        if (el) el.textContent = s.status;
+        if (s.status === 'done' || s.status === 'failed') {
+          clearInterval(iv);
+          setTimeout(() => htmx.ajax('GET', '/ui/section/opencti?project_id=' + pid, {target:'#content'}), 500);
+        }
+      });
+    }, 3000);
+  })
+  .catch(e => res.innerHTML = `<div class="alert-bar danger">✗ ${e}</div>`);
+}
+</script>

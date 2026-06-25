@@ -1,0 +1,101 @@
+{% if not current_project %}
+<div class="empty">
+  <div class="empty-icon">🔷</div>
+  <div class="empty-title">Bienvenue sur CyberBox</div>
+  <p style="margin-bottom:14px">Créez ou sélectionnez un projet pour commencer.</p>
+  <button class="btn btn-primary" onclick="openNewProject()">＋ Créer un projet</button>
+</div>
+{% else %}
+<div class="page-title">Tableau de bord</div>
+<div class="page-sub">{{ current_project.name }} — {{ current_project.domain or 'domaine non défini' }}</div>
+
+<!-- Alertes critiques -->
+{% if alerts %}
+  {% for a in alerts[:3] %}
+  <div class="alert-bar {% if a.severity in ['critical','high'] %}danger{% endif %}">
+    ⚠ [{{ a.severity|upper }}] {{ a.title }}
+    {% if a.host %}<span style="color:var(--text3)">— {{ a.host }}</span>{% endif %}
+  </div>
+  {% endfor %}
+{% endif %}
+
+<!-- Stats -->
+<div class="grid4" style="margin-bottom:14px">
+  <div class="stat">
+    <div class="stat-label">Sous-domaines</div>
+    <div class="stat-value c-accent">{{ dns_count }}</div>
+    <div class="stat-sub">enregistrements DNS</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Ports ouverts</div>
+    <div class="stat-value c-warn">{{ port_count }}</div>
+    <div class="stat-sub">via nmap</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Alertes actives</div>
+    <div class="stat-value {% if alert_count > 0 %}c-danger{% endif %}">{{ alert_count }}</div>
+    <div class="stat-sub">non résolues</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Scans</div>
+    <div class="stat-value">{{ scan_count }}</div>
+    <div class="stat-sub">total projet</div>
+  </div>
+</div>
+
+<div class="grid2">
+  <!-- Auto-mappings -->
+  <div class="card">
+    <div class="card-title"><span class="dot"></span> Auto-catégorisation</div>
+    {% if mappings %}
+    <table>
+      <thead><tr><th>Source</th><th>Catégorie</th><th>Détail</th></tr></thead>
+      <tbody>
+        {% for m in mappings[:8] %}
+        <tr>
+          <td class="mono">{{ m.source_key }}</td>
+          <td><span class="tag tag-blue">{{ m.category }}</span></td>
+          <td style="font-size:10px;color:var(--text3)">{{ m.label[:50] }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty" style="padding:20px">
+      <div class="empty-title">Aucun mapping</div>
+      <p>Lance un scan nmap ou DNSDumpster</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Scans récents -->
+  <div class="card">
+    <div class="card-title"><span class="dot"></span> Scans récents</div>
+    {% if scans %}
+    <table>
+      <thead><tr><th>Outil</th><th>Cible</th><th>Status</th><th>Durée</th></tr></thead>
+      <tbody>
+        {% for s in scans[:8] %}
+        <tr>
+          <td><span class="tag tag-gray">{{ s.tool }}</span></td>
+          <td class="mono" style="font-size:10px">{{ s.target[:30] }}</td>
+          <td class="status-{{ s.status }}">
+            {% if s.status == 'running' %}<span class="spinner"></span> {% endif %}
+            {{ s.status }}
+          </td>
+          <td style="color:var(--text3)">
+            {% if s.duration_s %}{{ "%.1f"|format(s.duration_s) }}s{% else %}—{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty" style="padding:20px">
+      <div class="empty-title">Aucun scan</div>
+      <button class="btn btn-primary" onclick="openScanModal()" style="margin-top:8px">▶ Lancer un scan</button>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

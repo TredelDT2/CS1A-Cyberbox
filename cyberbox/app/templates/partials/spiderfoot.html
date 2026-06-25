@@ -1,0 +1,181 @@
+<div class="page-title">🕷 SpiderFoot</div>
+<div class="page-sub">{{ current_project.name if current_project else '' }} — Reconnaissance OSINT automatisée</div>
+
+<!-- Statut -->
+<div class="alert-bar {% if not sf_available %}danger{% endif %}" style="margin-bottom:14px">
+  {% if sf_available %}
+  ✅ SpiderFoot connecté sur <span class="mono">{{ sf_url }}</span>
+  {% else %}
+  ⚠ SpiderFoot non disponible —
+  <span class="mono" style="font-size:10px;margin-left:6px">spiderfoot -l 127.0.0.1:5001</span>
+  <button class="btn btn-sm" style="margin-left:auto" onclick="checkSFStatus()">↻ Vérifier</button>
+  {% endif %}
+</div>
+
+<!-- Toolbar -->
+<div class="toolbar">
+  <input class="toolinput" id="sf-target" placeholder="Domaine, IP, email…"
+    value="{{ current_project.domain or '' if current_project else '' }}">
+  <select class="toolselect" id="sf-modules">
+    <option value="">Modules OSINT complets (recommandé)</option>
+    <option value="sfp_dns,sfp_dnsresolve,sfp_whois">DNS + WHOIS uniquement</option>
+    <option value="sfp_email,sfp_pgp,sfp_hunter">Emails & identités</option>
+    <option value="sfp_shodan,sfp_portscan_tcp">Infrastructure</option>
+    <option value="sfp_haveibeenpwned,sfp_dehashed,sfp_leakix">Fuites & credentials</option>
+    <option value="sfp_virustotal,sfp_threatcrowd,sfp_maltiverse">Réputation & menaces</option>
+  </select>
+  <button class="btn btn-primary" id="sf-launch-btn"
+    onclick="launchSF()" {% if not sf_available %}disabled{% endif %}>
+    🕷 Lancer SpiderFoot
+  </button>
+</div>
+
+<!-- Barre de progression -->
+<div id="sf-result" style="margin-top:10px"></div>
+
+<!-- Résultats groupés par catégorie -->
+{% if mappings_by_cat %}
+<div style="margin-top:16px">
+  {% set total = namespace(n=0) %}
+  {% for cat, items in mappings_by_cat.items() %}
+    {% set total.n = total.n + items|length %}
+  {% endfor %}
+  <div style="font-size:11px;color:var(--text3);margin-bottom:8px">
+    {{ total.n }} résultats dans {{ mappings_by_cat|length }} catégories
+  </div>
+  {% for cat, items in mappings_by_cat.items() %}
+  <div class="card" style="margin-bottom:10px">
+    <div class="card-title">
+      <span class="dot"></span> {{ cat }}
+      <span class="nav-badge" style="margin-left:6px">{{ items|length }}</span>
+    </div>
+    <table>
+      <thead><tr><th>Type</th><th>Valeur</th><th>Sév.</th></tr></thead>
+      <tbody>
+        {% for m in items[:20] %}
+        <tr>
+          <td class="mono" style="font-size:9px;color:var(--text3);white-space:nowrap">
+            {{ m.source_key[:30] }}
+          </td>
+          <td style="font-size:11px;word-break:break-all">
+            {{ m.label[m.label.find(':')+2:] if ':' in m.label else m.label }}
+          </td>
+          <td>
+            <span class="tag {% if m.severity in ['critical','CRITICAL'] %}tag-red
+              {% elif m.severity in ['high','HIGH'] %}tag-orange
+              {% elif m.severity in ['medium','MEDIUM'] %}tag-yellow
+              {% else %}tag-gray{% endif %}">
+              {{ m.severity }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+        {% if items|length > 20 %}
+        <tr><td colspan="3" style="color:var(--text3);font-size:10px;text-align:center">
+          +{{ items|length - 20 }} autres…
+        </td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty" style="margin-top:20px">
+  <div class="empty-icon">🕷</div>
+  <div class="empty-title">Aucun résultat SpiderFoot</div>
+  <p>Lance un scan — les résultats apparaissent toutes les 30 secondes.</p>
+</div>
+{% endif %}
+
+<script>
+function launchSF() {
+  const target  = document.getElementById('sf-target').value.trim();
+  const modules = document.getElementById('sf-modules').value;
+  const pid     = document.getElementById('project-select').value;
+  if (!target) { alert('Cible requise'); return; }
+  if (!pid)    { alert('Sélectionne un projet'); return; }
+
+  // Désactiver le bouton pendant le scan
+  const btn = document.getElementById('sf-launch-btn');
+  if (btn) btn.disabled = true;
+
+  const res = document.getElementById('sf-result');
+  res.innerHTML = `
+    <div class="alert-bar" style="border-left-color:var(--accent);color:var(--accent);justify-content:space-between">
+      <span><span class="spinner"></span> Scan en cours sur <strong>${target}</strong> — résultats live toutes les 30s</span>
+      <span id="sf-counter" style="font-size:10px;color:var(--text3)">0 résultats</span>
+    </div>`;
+
+  fetch('/api/projects/' + pid + '/scans', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({tool: 'spiderfoot', target, flags: modules})
+  })
+  .then(r => {
+    if (!r.ok) return r.text().then(t => { throw new Error('HTTP ' + r.status + ': ' + t.slice(0, 150)); });
+    return r.json();
+  })
+  .then(data => {
+    const scanId      = data.scan_id;
+    let   lastTotal   = 0;
+    let   refreshPending = false;
+
+    const iv = setInterval(() => {
+      fetch('/api/scans/' + scanId)
+        .then(r => r.json())
+        .then(s => {
+          // Lire le compteur depuis raw_output (mis à jour toutes les 30s par le worker)
+          let total = 0;
+          try {
+            const raw = typeof s.raw_output === 'string'
+              ? JSON.parse(s.raw_output) : (s.raw_output || {});
+            total = raw.total || 0;
+          } catch(e) {}
+
+          const counter = document.getElementById('sf-counter');
+          if (counter) counter.textContent = total + ' résultats';
+
+          // Rafraîchir la liste si nouveaux résultats (éviter les rafraîchissements trop fréquents)
+          if (total > lastTotal && !refreshPending) {
+            lastTotal      = total;
+            refreshPending = true;
+            setTimeout(() => {
+              htmx.ajax('GET', '/ui/section/spiderfoot?project_id=' + pid, {target: '#content'});
+              refreshPending = false;
+            }, 3000);
+          }
+
+          // Scan terminé
+          if (s.status === 'done' || s.status === 'failed') {
+            clearInterval(iv);
+            if (btn) btn.disabled = false;
+            if (s.status === 'failed') {
+              res.innerHTML = `<div class="alert-bar danger">✗ Scan échoué: ${s.error_msg || 'erreur inconnue'}</div>`;
+            } else {
+              res.innerHTML = `<div class="alert-bar" style="border-left-color:var(--ok);color:var(--ok)">
+                ✓ Scan terminé — ${lastTotal} résultats importés</div>`;
+            }
+            setTimeout(() => {
+              htmx.ajax('GET', '/ui/section/spiderfoot?project_id=' + pid, {target: '#content'});
+            }, 1000);
+          }
+        })
+        .catch(e => console.warn('[SF poll]', e));
+    }, 5000);  // vérifier le statut toutes les 5s
+  })
+  .catch(e => {
+    res.innerHTML = `<div class="alert-bar danger">✗ ${e}</div>`;
+    if (btn) btn.disabled = false;
+  });
+}
+
+function checkSFStatus() {
+  fetch('/api/tools/spiderfoot/status')
+    .then(r => r.json())
+    .then(d => {
+      if (d.available) location.reload();
+      else alert('SpiderFoot toujours inaccessible : ' + (d.help || ''));
+    });
+}
+</script>

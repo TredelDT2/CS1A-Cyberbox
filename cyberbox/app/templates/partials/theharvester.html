@@ -1,0 +1,52 @@
+<div class="page-title">🌾 theHarvester</div>
+<div class="page-sub">{{ current_project.name if current_project else '' }} — Emails, sous-domaines, IPs, ASN</div>
+
+<div class="alert-bar {% if not available %}danger{% endif %}" style="margin-bottom:14px">
+  {% if available %}
+  ✅ theHarvester disponible — <span class="mono" style="font-size:10px">{{ status.get('binary','') }}</span>
+  {% else %}
+  ⚠ {{ status.get('help', 'theHarvester non trouvé') }}
+  <span class="mono" style="font-size:10px;margin-left:8px">sudo apt install theharvester</span>
+  {% endif %}
+</div>
+
+<div class="toolbar">
+  <input class="toolinput" id="theharvester-target" placeholder="Domaine cible (ex: nako.fr)"
+    value="{{ current_project.domain or '' if current_project else '' }}">
+  <button class="btn btn-primary" onclick="launchTool('theharvester','theharvester-target')" {% if not available %}disabled{% endif %}>
+    🌾 Lancer theHarvester
+  </button>
+</div>
+<div id="theharvester-result"></div>
+<div id="theharvester-scan-status" style="margin-top:6px"></div>
+{% set tool_name = "theHarvester" %}{% set empty_icon = "🌾" %}
+{% include "partials/_tool_results.html" %}
+<script>
+function launchTool(tool, inputId) {
+  const target = document.getElementById(inputId).value.trim();
+  const pid    = document.getElementById('project-select').value;
+  if (!target || !pid) return;
+  const res = document.getElementById(tool + '-result');
+  res.innerHTML = '<div class="alert-bar" style="border-left-color:var(--accent);color:var(--accent)"><span class="spinner"></span> ' + tool + ' en cours — peut prendre 2-3 min…</div>';
+  fetch('/api/projects/' + pid + '/scans', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({tool, target})
+  }).then(r=>{
+        if(!r.ok) return r.text().then(t=>{ throw new Error('HTTP '+r.status+': '+t.slice(0,200)); });
+        return r.json();
+      }).then(d=>{
+    const iv = setInterval(()=>{
+      fetch('/api/scans/'+d.scan_id).then(r=>r.json()).then(s=>{
+        if(s.status==='done'||s.status==='failed'){
+          clearInterval(iv);
+          if(s.status==='failed'){
+            document.getElementById('theharvester-result').innerHTML=
+              '<div class="alert-bar danger">✗ Scan échoué: '+(s.error_msg||'erreur inconnue')+'</div>';
+          }
+          htmx.ajax('GET','/ui/section/'+tool+'?project_id='+pid,{target:'#content'});
+        }
+      });
+    },5000);
+  }).catch(e=>{ res.innerHTML='<div class="alert-bar danger">✗ '+e+'</div>'; });
+}
+</script>

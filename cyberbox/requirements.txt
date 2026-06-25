@@ -1,0 +1,43 @@
+# ── Web ───────────────────────────────────────────────────────────────────────
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+python-multipart==0.0.12
+jinja2==3.1.4
+httpx==0.28.1
+
+# ── DB ────────────────────────────────────────────────────────────────────────
+sqlalchemy==2.0.36
+greenlet==3.1.1          # requis par SQLAlchemy async sur Python 3.13
+alembic==1.14.0
+asyncpg==0.30.0          # Python 3.13 support ajouté en 0.30
+psycopg2-binary==2.9.10  # Python 3.13 support ajouté en 2.9.10
+
+# ── Validation ────────────────────────────────────────────────────────────────
+pydantic==2.8.2            # pycti 6.4.3 exige ~=2.8.2
+pydantic-settings==2.6.1
+
+# ── Auth ──────────────────────────────────────────────────────────────────────
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# ── Queue ─────────────────────────────────────────────────────────────────────
+celery==5.4.0
+redis==5.2.1
+
+# ── Outils cyber ──────────────────────────────────────────────────────────────
+python-nmap==0.7.1
+dnspython==2.7.0         # résolution MX/NS/TXT native
+requests==2.32.3
+beautifulsoup4==4.12.3
+lxml==5.3.0               # Python 3.13 support ajouté en 5.3.0
+python-whois==0.9.5
+
+# ── Exports ───────────────────────────────────────────────────────────────────
+reportlab==4.2.5
+openpyxl==3.1.5
+# ── Outils OSINT ──────────────────────────────────────────────────────────────
+pycti==6.4.3              # OpenCTI Python client
+# spiderfoot installé via apt : sudo apt install spiderfoot
+shodan>=1.31.0            # Shodan API client
+
+urllib3>=1.26,<3          # éviter le warning de version

@@ -1,0 +1,104 @@
+<div class="page-title">nmap</div>
+<div class="page-sub">Scanner les ports — résultats auto-catégorisés dans le projet</div>
+
+<div class="toolbar">
+  <select class="toolselect" id="nmap-flags">
+    <option value="-sV --open">-sV --open (versions)</option>
+    <option value="-sV -sC --open">-sV -sC (scripts)</option>
+    <option value="-sV --open -A">-A (agressif)</option>
+    <option value="-sV --open -p-">-p- (tous les ports)</option>
+  </select>
+  <select class="toolselect" id="nmap-ports">
+    <option value="1-1000">Ports 1-1000</option>
+    <option value="1-65535">Tous (1-65535)</option>
+    <option value="21,22,23,25,53,80,443,445,3306,3389,5432,6379,8080,8443">Ports courants</option>
+  </select>
+  <input class="toolinput" id="nmap-target" placeholder="IP ou domaine cible">
+  <button class="btn btn-primary" onclick="launchNmap()">▶ Lancer</button>
+</div>
+
+<div class="terminal" id="nmap-terminal">
+  <div><span class="t-dim"># Résultats du dernier scan nmap</span></div>
+  {% for p in last_ports %}
+  <div>
+    <span class="t-prompt">PORT</span>
+    <span style="color:{% if p.port in [21,23,445,3389] %}var(--danger){% elif p.port in [80,8080] %}var(--warn){% else %}var(--ok){% endif %}">
+      {{ "%-6d"|format(p.port) }}/{{ p.protocol }}
+    </span>
+    open&nbsp;
+    <span style="color:var(--text2)">{{ "%-15s"|format(p.service_name or '') }}</span>
+    <span style="color:var(--text3)">{{ p.product or '' }} {{ p.version or '' }}</span>
+    <span style="color:var(--accent2)">→ {{ p.category }}</span>
+  </div>
+  {% else %}
+  <div><span class="t-dim"># Aucun scan nmap effectué sur ce projet</span></div>
+  {% endfor %}
+  <div><span class="t-prompt">$</span> <span class="t-cursor"></span></div>
+</div>
+
+{% if last_ports %}
+<div style="margin-top:14px">
+  <div class="page-sub" style="margin-bottom:10px">Ports catégorisés</div>
+  <div class="port-grid">
+    {% for p in last_ports %}
+    <div class="port-card">
+      <div>
+        <div class="port-num" style="{% if p.port in [21,23,445,3389] %}color:var(--danger){% elif p.port in [80,8080] %}color:var(--warn){% endif %}">{{ p.port }}</div>
+        <div class="port-svc">{{ p.protocol|upper }}</div>
+      </div>
+      <div style="flex:1">
+        <div class="port-svc">{{ p.service_name }}</div>
+        <div class="port-det">{{ p.product or '' }}</div>
+        <div class="port-det" style="color:var(--accent2)">→ {{ p.category }}</div>
+      </div>
+      <div class="port-dot" style="background:{% if p.port in [21,23,445,3389] %}var(--danger){% elif p.port in [80,8080] %}var(--warn){% else %}var(--ok){% endif %}"></div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<script>
+function launchNmap() {
+  const target = document.getElementById('nmap-target').value.trim();
+  const flags  = document.getElementById('nmap-flags').value;
+  const ports  = document.getElementById('nmap-ports').value;
+  const pid    = document.getElementById('project-select').value;
+
+  if (!target) { alert('Saisis une cible'); return; }
+  if (!pid)    { alert('Sélectionne un projet'); return; }
+
+  const term = document.getElementById('nmap-terminal');
+  term.innerHTML = `<div><span class="t-prompt">$</span> nmap ${flags} -p ${ports} ${target}</div>
+<div><span class="t-warn">Scan en cours…</span> <span class="spinner" style="vertical-align:middle"></span></div>`;
+
+  fetch('/api/projects/' + pid + '/scans', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({tool: 'nmap', target, flags, ports})
+  })
+  .then(r => r.json())
+  .then(data => {
+    term.innerHTML += `<div><span class="t-info">Task ID: ${data.scan_id}</span></div>`;
+    pollNmap(data.scan_id, pid, term);
+  })
+  .catch(e => {
+    term.innerHTML += `<div><span class="t-err">Erreur: ${e}</span></div>`;
+  });
+}
+
+function pollNmap(scanId, pid, term) {
+  const iv = setInterval(() => {
+    fetch('/api/scans/' + scanId).then(r => r.json()).then(s => {
+      if (s.status === 'done') {
+        clearInterval(iv);
+        term.innerHTML += `<div><span class="t-info">✓ Scan terminé en ${s.duration_s?.toFixed(1)}s — rechargement...</span></div>`;
+        setTimeout(() => htmx.ajax('GET', '/ui/section/nmap?project_id=' + pid, {target:'#content'}), 1000);
+      } else if (s.status === 'failed') {
+        clearInterval(iv);
+        term.innerHTML += `<div><span class="t-err">✗ Échec: ${s.error_msg}</span></div>`;
+      }
+    });
+  }, 2000);
+}
+</script>

@@ -1,0 +1,82 @@
+<div class="page-title">📜 WHOIS</div>
+<div class="page-sub">{{ current_project.name if current_project else '' }} — Informations registraire & propriétaire</div>
+
+<div class="toolbar">
+  <input class="toolinput" id="whois-target" placeholder="Domaine ou IP (ex: nako.fr)"
+    value="{{ current_project.domain or '' if current_project else '' }}">
+  <button class="btn btn-primary" onclick="launchWhois()">📜 Lancer WHOIS</button>
+</div>
+
+<div id="whois-result" style="margin-top:10px"></div>
+
+{% if mappings_by_cat %}
+<div style="margin-top:16px">
+  {% set total = namespace(n=0) %}
+  {% for cat, items in mappings_by_cat.items() %}{% set total.n = total.n + items|length %}{% endfor %}
+  <div style="font-size:11px;color:var(--text3);margin-bottom:8px">{{ total.n }} champs WHOIS</div>
+  {% for cat, items in mappings_by_cat.items() %}
+  <div class="card" style="margin-bottom:10px">
+    <div class="card-title"><span class="dot"></span> {{ cat }}
+      <span class="nav-badge" style="margin-left:6px">{{ items|length }}</span>
+    </div>
+    <table>
+      <thead><tr><th style="width:160px">Champ</th><th>Valeur</th><th style="width:80px">Sév.</th></tr></thead>
+      <tbody>
+        {% for m in items %}
+        <tr>
+          <td class="mono" style="font-size:10px;color:var(--text3)">{{ m.source_key }}</td>
+          <td style="font-size:11px;word-break:break-all">
+            {{ m.label[m.label.find(':')+2:].strip() if ':' in m.label else m.label }}
+          </td>
+          <td><span class="tag {% if m.severity == 'medium' %}tag-yellow{% else %}tag-gray{% endif %}">{{ m.severity }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+{% else %}
+<div class="empty" style="margin-top:20px">
+  <div class="empty-icon">📜</div>
+  <div class="empty-title">Aucune donnée WHOIS</div>
+  <p>Lance une requête WHOIS sur un domaine ou une IP.</p>
+</div>
+{% endif %}
+
+<script>
+function launchWhois() {
+  const target = document.getElementById('whois-target').value.trim();
+  const pid    = document.getElementById('project-select').value;
+  if (!target) { alert('Cible requise'); return; }
+  if (!pid)    { alert('Sélectionne un projet'); return; }
+
+  const res = document.getElementById('whois-result');
+  res.innerHTML = '<div class="alert-bar" style="border-left-color:var(--accent);color:var(--accent)"><span class="spinner"></span> WHOIS en cours…</div>';
+
+  fetch('/api/projects/' + pid + '/scans', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({tool: 'whois', target})
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (!data.scan_id) {
+      res.innerHTML = '<div class="alert-bar danger">✗ Erreur: ' + JSON.stringify(data) + '</div>';
+      return;
+    }
+    const iv = setInterval(() => {
+      fetch('/api/scans/' + data.scan_id).then(r => r.json()).then(s => {
+        if (s.status === 'done') {
+          clearInterval(iv);
+          res.innerHTML = '<div class="alert-bar" style="border-left-color:var(--ok);color:var(--ok)">✓ WHOIS terminé</div>';
+          setTimeout(() => htmx.ajax('GET', '/ui/section/whois?project_id=' + pid, {target: '#content'}), 800);
+        } else if (s.status === 'failed') {
+          clearInterval(iv);
+          res.innerHTML = '<div class="alert-bar danger">✗ ' + (s.error_msg || 'Erreur') + '</div>';
+        }
+      });
+    }, 2000);
+  })
+  .catch(e => res.innerHTML = '<div class="alert-bar danger">✗ ' + e + '</div>');
+}
+</script>

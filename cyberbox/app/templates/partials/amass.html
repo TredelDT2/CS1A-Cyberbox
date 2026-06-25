@@ -1,0 +1,59 @@
+<div class="page-title">🗺 Amass</div>
+<div class="page-sub">{{ current_project.name if current_project else '' }} — Énumération sous-domaines passive (OSINT)</div>
+
+<div class="alert-bar {% if not available %}danger{% endif %}" style="margin-bottom:14px">
+  {% if available %}
+  ✅ Amass disponible — <span class="mono" style="font-size:10px">{{ status.get('binary','') }}</span>
+  {% else %}
+  ⚠ {{ status.get('help', 'Amass non trouvé') }}
+  <span class="mono" style="font-size:10px;margin-left:8px">sudo apt install amass</span>
+  {% endif %}
+</div>
+
+<div class="toolbar">
+  <input class="toolinput" id="amass-target" placeholder="Domaine cible (ex: nako.fr)"
+    value="{{ current_project.domain or '' if current_project else '' }}">
+  <select class="toolselect" id="amass-timeout" style="width:auto">
+    <option value="">Timeout 10 min (défaut)</option>
+    <option value="5">5 min (rapide)</option>
+    <option value="20">20 min (approfondi)</option>
+    <option value="60">60 min (complet)</option>
+  </select>
+  <button class="btn btn-primary" onclick="launchAmass()" {% if not available %}disabled{% endif %}>
+    🗺 Lancer Amass
+  </button>
+</div>
+<div id="amass-result"></div>
+<div id="amass-scan-status" style="margin-top:6px"></div>
+{% set tool_name = "Amass" %}{% set empty_icon = "🗺" %}
+{% include "partials/_tool_results.html" %}
+<script>
+function launchAmass() {
+  const target  = document.getElementById('amass-target').value.trim();
+  const pid     = document.getElementById('project-select').value;
+  const timeout = document.getElementById('amass-timeout').value;
+  if (!target || !pid) return;
+  const res = document.getElementById('amass-result');
+  res.innerHTML = '<div class="alert-bar" style="border-left-color:var(--accent);color:var(--accent)"><span class="spinner"></span> Amass en cours — énumération passive…</div>';
+  fetch('/api/projects/' + pid + '/scans', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({tool:'amass', target, flags: timeout || '10'})
+  }).then(r=>{
+        if(!r.ok) return r.text().then(t=>{ throw new Error('HTTP '+r.status+': '+t.slice(0,200)); });
+        return r.json();
+      }).then(d=>{
+    const iv = setInterval(()=>{
+      fetch('/api/scans/'+d.scan_id).then(r=>r.json()).then(s=>{
+        if(s.status==='done'||s.status==='failed'){
+          clearInterval(iv);
+          if(s.status==='failed'){
+            document.getElementById('amass-result').innerHTML=
+              '<div class="alert-bar danger">✗ Scan échoué: '+(s.error_msg||'erreur inconnue')+'</div>';
+          }
+          htmx.ajax('GET','/ui/section/amass?project_id='+pid,{target:'#content'});
+        }
+      });
+    },8000);
+  }).catch(e=>{ res.innerHTML='<div class="alert-bar danger">✗ '+e+'</div>'; });
+}
+</script>

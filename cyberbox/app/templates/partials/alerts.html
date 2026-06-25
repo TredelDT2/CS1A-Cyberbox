@@ -1,0 +1,39 @@
+<div class="page-title">Alertes</div>
+<div class="page-sub">{{ current_project.name }} — {{ alerts|length }} alerte(s) active(s)</div>
+
+{% if not alerts %}
+<div class="empty">
+  <div class="empty-icon">🛡</div>
+  <div class="empty-title">Aucune alerte active</div>
+  <p>Le projet est propre ou aucun scan n'a été effectué.</p>
+</div>
+{% else %}
+<div class="card" style="padding:0">
+  <table>
+    <thead>
+      <tr><th>Sévérité</th><th>Titre</th><th>Hôte</th><th>Port</th><th>Date</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for a in alerts %}
+      <tr>
+        <td>
+          <span class="tag {% if a.severity == 'critical' %}tag-red{% elif a.severity == 'high' %}tag-orange{% elif a.severity == 'medium' %}tag-yellow{% else %}tag-gray{% endif %}">
+            {{ a.severity|upper }}
+          </span>
+        </td>
+        <td>{{ a.title }}</td>
+        <td class="mono" style="color:var(--text2)">{{ a.host or '—' }}</td>
+        <td class="mono">{{ a.port or '—' }}</td>
+        <td style="color:var(--text3);font-size:10px">{{ a.created_at[:16] if a.created_at else '—' }}</td>
+        <td>
+          <button class="btn btn-sm"
+            hx-patch="/api/alerts/{{ a.id }}/resolve"
+            hx-target="closest tr"
+            hx-swap="outerHTML">Résoudre</button>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
