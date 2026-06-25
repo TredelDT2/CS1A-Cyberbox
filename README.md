@@ -1,6 +1,6 @@
 # CyberBox
 
-> Toolbox OSINT & Reconnaissance Automatisee — M1CSA · SUP DE VINCI · 2025-2026
+> Toolbox OSINT & Reconnaissance Automatisee — CS1A · SUP DE VINCI · 2025-2026
 
 Interface web centralisee pour piloter la phase de reconnaissance d'un pentest.
 8 modules operationnels, resultats en temps reel, exports PDF/XLSX/CSV.
